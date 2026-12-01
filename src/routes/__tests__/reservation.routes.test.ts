@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import app from '../../app';
 import { Reservation } from '../../models/Reservation.model';
@@ -10,6 +11,12 @@ import type { ICreateReservationRequest, IResource } from '../../types/reservati
 // src/test/setup.ts, so every test seeds its own data.
 
 const BASE = '/api/v1';
+const TEST_JWT_SECRET: string = 'test-jwt-secret';
+process.env.JWT_SECRET = TEST_JWT_SECRET;
+
+// Test fixture only: the app verifies JWTs but never issues them.
+const bearer = (sub: string, secret: string = TEST_JWT_SECRET, expiresIn: number = 3600): string =>
+  `Bearer ${jwt.sign({ sub }, secret, { algorithm: 'HS256', expiresIn })}`;
 const START: string = '2026-12-01T10:00:00.000Z';
 const END: string = '2026-12-01T11:00:00.000Z';
 
@@ -93,6 +100,17 @@ describe('POST /api/v1/reservations', (): void => {
       message: expect.any(String) as unknown as string,
     });
     expect(await Reservation.countDocuments({ resourceId })).toBe(1);
+  });
+
+  it('returns 400 when a field is a MongoDB operator object, which sanitize strips', async (): Promise<void> => {
+    const res: request.Response = await request(app)
+      .post(`${BASE}/reservations`)
+      .send({ ...payload(), resourceId: { $ne: null } });
+
+    expect(res.status).toBe(400);
+    const body: unknown = res.body;
+    expect(body).toEqual(expect.objectContaining({ code: 'VALIDATION_ERROR' }));
+    expect(await Reservation.countDocuments({})).toBe(0);
   });
 });
 
@@ -204,12 +222,42 @@ describe('reservation lookup and status endpoints', (): void => {
   });
 
   it('PATCH /reservations/{id}/cancel returns 200 with status CANCELLED', async (): Promise<void> => {
-    const res: request.Response = await request(app).patch(
-      `${BASE}/reservations/${reservationId}/cancel`,
-    );
+    const res: request.Response = await request(app)
+      .patch(`${BASE}/reservations/${reservationId}/cancel`)
+      .set('Authorization', bearer('user-1'));
 
     expect(res.status).toBe(200);
     const body: unknown = res.body;
     expect(body).toEqual(expect.objectContaining({ id: reservationId, status: 'CANCELLED' }));
+  });
+
+  it.each([
+    ['no Authorization header', undefined],
+    ['a token signed with the wrong secret', bearer('user-1', 'wrong-secret')],
+    ['an expired token', bearer('user-1', TEST_JWT_SECRET, -60)],
+    ['a malformed token', 'Bearer not-a-jwt'],
+  ])('PATCH /reservations/{id}/cancel returns 401 with %s', async (
+    _label: string,
+    authorization: string | undefined,
+  ): Promise<void> => {
+    const req: request.Test = request(app).patch(`${BASE}/reservations/${reservationId}/cancel`);
+    const res: request.Response =
+      authorization === undefined ? await req : await req.set('Authorization', authorization);
+
+    expect(res.status).toBe(401);
+    const body: unknown = res.body;
+    expect(body).toEqual(expect.objectContaining({ code: 'UNAUTHORIZED' }));
+    expect((await Reservation.findById(reservationId))?.status).toBe('PENDING');
+  });
+
+  it('PATCH /reservations/{id}/cancel returns 403 when the caller does not own the reservation', async (): Promise<void> => {
+    const res: request.Response = await request(app)
+      .patch(`${BASE}/reservations/${reservationId}/cancel`)
+      .set('Authorization', bearer('user-2'));
+
+    expect(res.status).toBe(403);
+    const body: unknown = res.body;
+    expect(body).toEqual(expect.objectContaining({ code: 'FORBIDDEN' }));
+    expect((await Reservation.findById(reservationId))?.status).toBe('PENDING');
   });
 });

@@ -44,6 +44,15 @@ export class ReservationNotFoundError extends Error {
   }
 }
 
+export class ReservationForbiddenError extends Error {
+  public readonly code: string = 'FORBIDDEN';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReservationForbiddenError';
+  }
+}
+
 const toReservation = (doc: IReservationDocument): IReservation => ({
   id: String(doc._id),
   resourceId: doc.resourceId.toString(),
@@ -132,6 +141,19 @@ export const listReservationsForUser = async (
 ): Promise<IReservation[]> => {
   const docs: IReservationDocument[] = await Reservation.find({ userId });
   return docs.map(toReservation);
+};
+
+export const assertReservationOwner = async (id: string, userId: string): Promise<void> => {
+  if (!isObjectIdOrHexString(id)) {
+    throw new ReservationValidationError('id must be a valid reservation id.');
+  }
+  const existing: IReservationDocument | null = await Reservation.findById(id);
+  if (existing === null) {
+    throw new ReservationNotFoundError('Reservation not found.');
+  }
+  if (existing.userId !== userId) {
+    throw new ReservationForbiddenError('You can only cancel your own reservations.');
+  }
 };
 
 // The status precondition is part of the update filter, so two concurrent

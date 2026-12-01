@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
+import { AuthenticationError } from './auth';
 import {
   ReservationConflictError,
+  ReservationForbiddenError,
   ReservationNotFoundError,
   ReservationValidationError,
 } from '../services/reservation.service';
@@ -15,12 +17,16 @@ const isJsonParseError = (err: unknown): boolean =>
   (err as Record<string, unknown>).type === 'entity.parse.failed';
 
 type DomainError =
+  | AuthenticationError
+  | ReservationForbiddenError
   | ReservationValidationError
   | ResourceValidationError
   | ReservationNotFoundError
   | ReservationConflictError;
 
 const isDomainError = (err: unknown): err is DomainError =>
+  err instanceof AuthenticationError ||
+  err instanceof ReservationForbiddenError ||
   err instanceof ReservationValidationError ||
   err instanceof ResourceValidationError ||
   err instanceof ReservationNotFoundError ||
@@ -28,6 +34,12 @@ const isDomainError = (err: unknown): err is DomainError =>
 
 // HTTP status for each domain error the services throw.
 const statusForDomainError = (err: DomainError): number => {
+  if (err instanceof AuthenticationError) {
+    return 401;
+  }
+  if (err instanceof ReservationForbiddenError) {
+    return 403;
+  }
   if (err instanceof ReservationNotFoundError) {
     return 404;
   }

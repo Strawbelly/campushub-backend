@@ -1,9 +1,19 @@
 export interface IAppConfig {
   port: number;
   mongodbUri: string;
+  jwtSecret: string;
 }
 
 const DEFAULT_PORT: number = 3000;
+
+// HS256 secret shared with the service that issues the JWTs.
+export const loadJwtSecret = (): string => {
+  const secret: string | undefined = process.env.JWT_SECRET;
+  if (secret === undefined || secret.trim() === '') {
+    throw new Error('JWT_SECRET environment variable is required.');
+  }
+  return secret;
+};
 
 // Reads and validates environment variables once at startup.
 export const loadConfig = (): IAppConfig => {
@@ -18,5 +28,5 @@ export const loadConfig = (): IAppConfig => {
     throw new Error('PORT must be an integer between 1 and 65535.');
   }
 
-  return { port, mongodbUri };
+  return { port, mongodbUri, jwtSecret: loadJwtSecret() };
 };

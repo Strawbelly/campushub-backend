@@ -1,0 +1,31 @@
+# Render Blueprint for the CampusHub API (Lab 11 Part 3).
+# Builds the existing multi-stage ./Dockerfile. Values marked `sync: false` are
+# secrets or deployment-specific: Render asks for them when the Blueprint is
+# created, and they are stored only in the Render dashboard, never in git.
+
+services:
+  - type: web
+    name: campushub-api
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Matches the port the image listens on (Dockerfile ENV PORT=5000).
+      - key: PORT
+        value: "5000"
+      # MongoDB Atlas connection string, including the database name:
+      # mongodb+srv://<user>:<password>@<cluster-host>/campushub?retryWrites=true&w=majority
+      - key: MONGODB_URI
+        sync: false
+      # Shared with whatever issues the API's JWTs.
+      - key: JWT_SECRET
+        sync: false
+      # The deployed frontend's origin, e.g. https://campushub.vercel.app
+      # (comma-separate several; no trailing slash).
+      - key: CLIENT_ORIGIN
+        sync: false

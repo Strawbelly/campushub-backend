@@ -1,0 +1,12 @@
+{
+  // Production build: compiles only the backend source in src/ to dist/.
+  // Inherits every compiler option (strict mode included) from tsconfig.json,
+  // which has no include list and would otherwise also pick up client/ and e2e/.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/__tests__/**", "src/test/**"]
+}

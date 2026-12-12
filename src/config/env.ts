@@ -15,6 +15,38 @@ export const loadJwtSecret = (): string => {
   return secret;
 };
 
+// Browser origins allowed to call the API cross-origin, from the comma-separated
+// CLIENT_ORIGIN (e.g. the deployed frontend, https://campushub.vercel.app).
+// Unset means same-origin only, as in local development and Docker Compose.
+export const loadClientOrigins = (): string[] => {
+  const raw: string | undefined = process.env.CLIENT_ORIGIN;
+  if (raw === undefined || raw.trim() === '') {
+    return [];
+  }
+  return raw
+    .split(',')
+    .map((value: string): string => value.trim())
+    .filter((value: string): boolean => value !== '')
+    .map((value: string): string => {
+      let origin: string;
+      try {
+        origin = new URL(value).origin;
+      } catch (err: unknown) {
+        const reason: string = err instanceof Error ? err.message : String(err);
+        throw new Error(`CLIENT_ORIGIN contains an invalid URL "${value}": ${reason}`, {
+          cause: err,
+        });
+      }
+      if (origin !== value) {
+        throw new Error(
+          `CLIENT_ORIGIN entries must be bare origins such as https://app.example.com ` +
+            `(no path or trailing slash); got "${value}".`,
+        );
+      }
+      return origin;
+    });
+};
+
 // Reads and validates environment variables once at startup.
 export const loadConfig = (): IAppConfig => {
   const mongodbUri: string | undefined = process.env.MONGODB_URI;

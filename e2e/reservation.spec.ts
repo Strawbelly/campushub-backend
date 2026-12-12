@@ -11,7 +11,8 @@
 // Run with --workers=1: all browsers use the same fixed slots tomorrow.
 
 import { test, expect } from '@playwright/test';
-import type { APIRequestContext, Locator, Page, Response } from '@playwright/test';
+import type { APIRequestContext, APIResponse, Locator, Page, Response } from '@playwright/test';
+import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { Resource } from '../src/models/Resource.model';
 import type { IResourceDocument } from '../src/models/Resource.model';
@@ -28,8 +29,26 @@ const ACTIVE_STATUSES: readonly ReservationStatus[] = ['PENDING', 'CONFIRMED'];
 const SUCCESS_MESSAGE: string = 'Booking request submitted (status: PENDING).';
 const CONFLICT_MESSAGE: string = 'That time slot is already reserved. Please choose another time.';
 
+// The cancel endpoint only lets a reservation's owner cancel it, so cleanup
+// needs each reservation's owner as well as its id.
+interface ICreatedReservation {
+  id: string;
+  userId: string;
+}
+
 let resourceId: string = '';
-let createdReservationIds: string[] = [];
+let createdReservations: ICreatedReservation[] = [];
+
+// Test-only token for `userId`, in the form the API's requireAuth verifies:
+// HS256, signed with JWT_SECRET, user id as `sub`. The app verifies JWTs but
+// has no endpoint that issues them.
+const bearerFor = (userId: string): string => {
+  const secret: string | undefined = process.env.JWT_SECRET;
+  if (secret === undefined || secret.trim() === '') {
+    throw new Error('JWT_SECRET must be set to cancel test reservations through the API.');
+  }
+  return `Bearer ${jwt.sign({ sub: userId }, secret, { algorithm: 'HS256', expiresIn: 60 })}`;
+};
 
 const isReservationBody = (value: unknown): value is IReservation =>
   typeof value === 'object' &&
@@ -85,7 +104,7 @@ const createExistingReservation = async (
   if (!isReservationBody(body)) {
     throw new Error('POST /reservations returned an unexpected body.');
   }
-  createdReservationIds.push(body.id);
+  createdReservations.push({ id: body.id, userId: body.userId });
   return body;
 };
 
@@ -103,7 +122,7 @@ const recordCreatedReservation = async (response: Response): Promise<void> => {
   }
   const body: unknown = await response.json();
   if (isReservationBody(body)) {
-    createdReservationIds.push(body.id);
+    createdReservations.push({ id: body.id, userId: body.userId });
   }
 };
 
@@ -191,7 +210,7 @@ test.describe('Feature: Campus resource reservation', () => {
   });
 
   test.beforeEach(async ({ page }): Promise<void> => {
-    createdReservationIds = [];
+    createdReservations = [];
     // Background: And I am on the CampusHub home page.
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'CampusHub', level: 1 })).toBeVisible();
@@ -199,8 +218,10 @@ test.describe('Feature: Campus resource reservation', () => {
   });
 
   test.afterEach(async ({ request }): Promise<void> => {
-    for (const id of createdReservationIds) {
-      const response = await request.patch(`${API_URL}/reservations/${id}/cancel`);
+    for (const { id, userId } of createdReservations) {
+      const response: APIResponse = await request.patch(`${API_URL}/reservations/${id}/cancel`, {
+        headers: { Authorization: bearerFor(userId) },
+      });
       expect([200, 409], `cancelling reservation ${id}`).toContain(response.status());
     }
   });

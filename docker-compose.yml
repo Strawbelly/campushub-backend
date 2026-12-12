@@ -1,0 +1,56 @@
+# CampusHub local full stack: MongoDB + API + static client.
+# Start:  docker-compose up --build
+#
+# Secrets come from the local .env file (git-ignored), which Compose reads
+# automatically for ${...} substitution. Required: JWT_SECRET.
+# Optional host ports, for when 5000/27017 are already taken on this machine:
+# BACKEND_HOST_PORT, MONGO_HOST_PORT. Inside the network the services always
+# use 5000 and 27017.
+
+services:
+  mongo:
+    image: mongo:latest
+    ports:
+      - "${MONGO_HOST_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      # Service name `mongo` resolves inside the Compose network.
+      MONGODB_URI: mongodb://mongo:27017/campushub
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+    ports:
+      - "${BACKEND_HOST_PORT:-5000}:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5000/api/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build:
+      # Repository root: the client build needs src/types (see client/Dockerfile).
+      context: .
+      dockerfile: client/Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

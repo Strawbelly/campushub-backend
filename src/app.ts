@@ -1,12 +1,15 @@
 import express, { Application } from 'express';
 import { connectDatabase } from './config/database';
-import { IAppConfig, loadConfig } from './config/env';
+import { IAppConfig, loadClientOrigins, loadConfig } from './config/env';
+import { corsMiddleware } from './middleware/cors';
 import { errorHandler } from './middleware/errorHandler';
 import healthRoutes from './routes/health.routes';
 import reservationRoutes from './routes/reservation.routes';
 
 const app: Application = express();
 
+// First, so preflights are answered and error responses carry CORS headers too.
+app.use(corsMiddleware(loadClientOrigins()));
 app.use(express.json());
 app.use('/api/v1', healthRoutes);
 app.use('/api/v1', reservationRoutes);

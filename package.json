@@ -5,7 +5,9 @@
   "main": "index.js",
   "scripts": {
     "dev": "ts-node src/app.ts",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
+    "test:e2e": "CI=1 PORT=3000 MONGODB_URI=${E2E_MONGODB_URI:-mongodb://127.0.0.1:27017/campushub_e2e} JWT_SECRET=${E2E_JWT_SECRET:-$(openssl rand -hex 32)} playwright test e2e/reservation.spec.ts --workers=1 --retries=0 --reporter=list",
     "lint": "eslint src"
   },
   "keywords": [],

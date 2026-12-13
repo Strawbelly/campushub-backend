@@ -30,10 +30,27 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
+      # Name kept for the auto-fix job; it now reflects the whole `npm test`
+      # run (Jest with coverage thresholds, then Playwright E2E).
       jest_outcome: ${{ steps.jest.outcome }}
+
+    # Throwaway MongoDB for the Playwright E2E suite only; Jest uses its own
+    # in-memory MongoDB. `npm run test:e2e` defaults to
+    # mongodb://127.0.0.1:27017/campushub_e2e, so CI never reaches Atlas.
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
 
     steps:
       - name: Checkout repository
@@ -44,11 +61,21 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run Jest tests
+      # Playwright's webServer starts the Vite dev server from client/.
+      - name: Install client dependencies
+        run: npm ci --prefix client
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
+      - name: Run tests (Jest with coverage, then Playwright E2E)
         id: jest
         run: |
           set -o pipefail
@@ -62,17 +89,40 @@ jobs:
           path: test-results.log
           if-no-files-found: ignore
 
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          if-no-files-found: ignore
+
   auto-fix:
     needs: test
     if: failure() && needs.test.outputs.jest_outcome == 'failure'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Raised from 15: the job now also installs Playwright browsers and the
+    # verification `npm test` includes the E2E suite.
+    timeout-minutes: 25
     permissions:
       contents: write
       pull-requests: write
       issues: write
       id-token: write
       actions: read
+
+    # Same isolated MongoDB as the test job: Claude Code may run `npm test`,
+    # and the fix is verified with the full `npm test` below.
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
 
     steps:
       - name: Checkout repository
@@ -88,6 +138,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Install client dependencies
+        run: npm ci --prefix client
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
 
       - name: Download Jest failure log
         uses: actions/download-artifact@v4

@@ -23,6 +23,10 @@ CampusHub is a campus resource reservation system that allows students to browse
 
 The API contract is available in [`docs/openapi.yaml`](docs/openapi.yaml).
 
+### Project Demo
+
+**Screencast Video:** [Watch the 5-Minute CampusHub Demonstration](https://www.youtube.com/watch?v=r3-ZlIvAbNE)
+
 ## 2. Architecture
 
 ![CampusHub Architecture](docs/architecture.png)

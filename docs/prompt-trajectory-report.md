@@ -1,6 +1,6 @@
-# CampusHub Prompt Trajectory Report 
+# CampusHub Prompt Trajectory Report
 
-This report analyzes how I steered AI coding agents while building CampusHub, a campus resource reservation system with an Express + Mongoose backend and React + Vite frontend. It is based on repository evidence, including Git history, `CLAUDE.md`, source code, tests, `docs/lab4-steering-log.md`, and the CI workflow. Where original prompt transcripts are unavailable, I identify reconstructed wording as *paraphrase* rather than presenting it as a direct quotation.
+This report analyzes how I steered AI coding agents while building CampusHub, a campus resource reservation system with an Express + Mongoose backend and React + Vite frontend. It is based on repository evidence, including Git history, `CLAUDE.md`, source code, tests, `docs/lab4-steering-log.md`, and the CI workflow. Where original prompt transcripts are unavailable, I identify reconstructed wording as _paraphrase_ rather than presenting it as a direct quotation.
 
 ## 1. Context Rules Evolution
 
@@ -42,16 +42,16 @@ Lab 6 also introduced `.claude/settings.json`, which denied access to sensitive 
 
 Comparing the initial Lab 1 instructions with the final version shows a shift from general coding constraints toward more explicit, scope-aware architectural guidance.
 
-| Area | Initial Lab 1 Rules | Final Rules |
-|---|---|---|
-| Project scope | Primarily backend-focused | Explicit Backend, Shared, and Frontend sections |
-| Architecture | Basic request-to-database layer boundaries | More detailed responsibilities and restrictions for each layer |
-| Frontend development | No dedicated frontend guidance | Explicit React, TypeScript, component, and API separation requirements |
-| Middleware | Not sufficiently distinguished from other backend components | `src/middleware/` explicitly included in the backend architecture |
-| Type safety | General restrictions on `any` and unsafe TypeScript practices | More specific typing requirements and permitted type-only imports |
-| Error handling | General requirements for consistent error handling | Clearer expectations for validation, error propagation, and centralized handling |
-| Agent behavior | Follow instructions and ask before adding dependencies | Stop when restrictions conflict, avoid unauthorized workarounds, and respect architectural boundaries |
-| Context safety | No equivalent explicit permission configuration | `.claude/settings.json` restricts access to sensitive and generated paths |
+| Area                 | Initial Lab 1 Rules                                           | Final Rules                                                                                           |
+| -------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Project scope        | Primarily backend-focused                                     | Explicit Backend, Shared, and Frontend sections                                                       |
+| Architecture         | Basic request-to-database layer boundaries                    | More detailed responsibilities and restrictions for each layer                                        |
+| Frontend development | No dedicated frontend guidance                                | Explicit React, TypeScript, component, and API separation requirements                                |
+| Middleware           | Not sufficiently distinguished from other backend components  | `src/middleware/` explicitly included in the backend architecture                                     |
+| Type safety          | General restrictions on `any` and unsafe TypeScript practices | More specific typing requirements and permitted type-only imports                                     |
+| Error handling       | General requirements for consistent error handling            | Clearer expectations for validation, error propagation, and centralized handling                      |
+| Agent behavior       | Follow instructions and ask before adding dependencies        | Stop when restrictions conflict, avoid unauthorized workarounds, and respect architectural boundaries |
+| Context safety       | No equivalent explicit permission configuration               | `.claude/settings.json` restricts access to sensitive and generated paths                             |
 
 These changes were necessary because the project became more complex over time. The original rules were sufficient for a backend-only application but did not fully address frontend development, middleware responsibilities, or context safety.
 
@@ -132,7 +132,7 @@ The final E2E implementation also contained safety constraints, including avoidi
 
 **How I corrected the agent**
 
-During Lab 12, I used a staged approach. The following instructions are *paraphrases* of my prompts:
+During Lab 12, I used a staged approach. The following instructions are _paraphrases_ of my prompts:
 
 1. **Read-only investigation:** I asked the agent to audit test coverage and never claim a test passed unless it had actually been executed. The agent identified that E2E tests had not been run and that the existing cleanup would likely fail authentication.
 2. **Environment investigation:** I asked it to inspect the test environment without running Playwright or exposing secrets.
@@ -149,7 +149,9 @@ During the follow-up, I also caught two unintended side effects: a Playwright co
 
 The original implementation provided working scenarios but lacked reliable execution and cleanup after authentication was introduced. In Lab 12, splitting the task into investigation, a narrowly scoped fix, and isolated verification made the process safer and easier to evaluate. It also reinforced that a successful test result must be supported by actual execution evidence.
 
-The remaining gaps are that `npm test` runs only Jest, CI does not execute Playwright, and `e2e/example.spec.ts` is still present.
+The Lab 12 audit addressed the remaining test integration gaps. The `npm test` script now runs both Jest and Playwright E2E tests, and the CI workflow was updated to execute the complete test suite. Local verification passed all 76 Jest tests and all 6 Playwright tests across Chromium, Firefox, and WebKit, with statement, branch, function, and line coverage all exceeding 80%.
+
+This final step demonstrated that steering does not end when an individual feature works. Test integration, CI configuration, and reliable verification must also evolve with the application.
 
 ## 3. Agentic SDLC Reflection
 
